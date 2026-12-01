@@ -1,0 +1,23 @@
+name: Actions bootstrap probe
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Attest event context without writes
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          printf 'event=%s ref=%s base=%s\n' "$EVENT" "$REF" "$BASE"
+          if [ "$EVENT" = pull_request ]; then
+            test "$BASE" = main
+          fi
