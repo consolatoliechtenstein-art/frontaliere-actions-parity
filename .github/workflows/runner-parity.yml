@@ -10,7 +10,7 @@ on:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       max-parallel: 20
@@ -28,7 +28,7 @@ jobs:
             awk '/^MemTotal:/ {print "memory_kib=" $2}' /proc/meminfo
             df -B1 --output=size,avail "$RUNNER_TEMP"
           } | tee runner.txt
-          sleep 120
+          sleep 360
           date -u +finish=%s | tee -a runner.txt
       - uses: actions/upload-artifact@v4
         with:
