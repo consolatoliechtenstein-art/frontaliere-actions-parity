@@ -44,13 +44,41 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
           git merge-base --is-ancestor 2ec8206260536b396a72d21f34600775e71ab378 HEAD
-          test "$(git rev-parse 2ec8206260536b396a72d21f34600775e71ab378^{tree})" = 3029ac60ddfb86c5bc1da1f9d16a5120a58d64ad
+          test "$(git rev-parse '2ec8206260536b396a72d21f34600775e71ab378^{tree}')" = 3029ac60ddfb86c5bc1da1f9d16a5120a58d64ad
           echo '2e065a6c95d696e8b721dae66ef483caafef9e6346d986c0cbe8843e7530249d  .github/workflows/publish-api.yml' | sha256sum -c
       - name: Setup isolated article source runtime
         uses: ./.github/actions/setup-article-source-runtime
       - name: Build data surface
+        env:
+          # Replay the verified production setting from the migration check.
+          # Staging receives only this non-secret setting and has no R2 credentials.
+          RC_ENV_LOADED: '1'
+          CANTON_ARTICLE_SECTIONS_KILL: ''
         run: |
           bash scripts/ci/retry-cmd.sh npx -y tsx@4.23.15 scripts/build-api.mjs
+      - name: Verify the restored canton snapshot
+        if: inputs.source_commit == '2ec8206260536b396a72d21f34600775e71ab378'
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
+
+          const read = (path) => JSON.parse(readFileSync(`dist/api/${path}`, 'utf8'));
+          const { counts } = read('manifest.json');
+          const ids = read('canton-articles.json').map(({ section, id }) => JSON.stringify([section, id])).sort();
+          const digest = createHash('sha256').update(ids.join('\n')).digest('hex');
+          const registry = read('edge/sections/registry.json');
+          const live = Object.values(registry.sections).filter(({ status }) => status === 'live');
+
+          assert.equal(counts.cantonArticles, 619);
+          assert.equal(counts.sectionSitemaps, 24);
+          assert.equal(counts.cantonHubs, 144);
+          assert.equal(counts.sitemapCantonUrls, 3244);
+          assert.equal(ids.length, counts.cantonArticles);
+          assert.equal(live.length, counts.sectionSitemaps);
+          assert.equal(digest, '167997473b70c5950ffc2cb7f15afe5b95a74de05563e3665b9895212acd6f8f');
+          JS
       - name: Build the runtime blog index
         run: |
           node scripts/build-blog-index.mjs
