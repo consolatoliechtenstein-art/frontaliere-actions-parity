@@ -18,7 +18,7 @@ jobs:
         with:
           repository: consolatoliechtenstein-art/frontaliere-articles
           ref: 2ec8206260536b396a72d21f34600775e71ab378
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
