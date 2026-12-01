@@ -1,6 +1,12 @@
 name: Publish corpus API to staging Pages
 on:
   workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Exact restored corpus commit to publish to staging
+        required: true
+        type: string
+        default: 2ec8206260536b396a72d21f34600775e71ab378
 
 permissions:
   contents: read
@@ -14,10 +20,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Validate corpus revision
+        env:
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          if [[ ! "$SOURCE_COMMIT" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "::error::source_commit must be a complete lowercase Git SHA"
+            exit 1
+          fi
       - uses: actions/checkout@v7
         with:
           repository: consolatoliechtenstein-art/frontaliere-articles
-          ref: 2ec8206260536b396a72d21f34600775e71ab378
+          ref: ${{ inputs.source_commit }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -25,8 +39,12 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Verify restored source and publisher workflow
+        env:
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
         run: |
-          test "$(git rev-parse HEAD^{tree})" = 3029ac60ddfb86c5bc1da1f9d16a5120a58d64ad
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          git merge-base --is-ancestor 2ec8206260536b396a72d21f34600775e71ab378 HEAD
+          test "$(git rev-parse 2ec8206260536b396a72d21f34600775e71ab378^{tree})" = 3029ac60ddfb86c5bc1da1f9d16a5120a58d64ad
           echo '2e065a6c95d696e8b721dae66ef483caafef9e6346d986c0cbe8843e7530249d  .github/workflows/publish-api.yml' | sha256sum -c
       - name: Setup isolated article source runtime
         uses: ./.github/actions/setup-article-source-runtime
